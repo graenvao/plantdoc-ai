@@ -1,0 +1,7 @@
+Loading checkpoint models/resnet18_plantvillage_full.pth ...
+Checkpoint loaded: 38 classes
+Loading PlantVillage (full) ...
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Test: 10948 images
+FULL TEST: loss=0.2438  acc=92.14%  (10087/10948)  (595s)
+Saved to logs/full_eval_2026-12-08.json

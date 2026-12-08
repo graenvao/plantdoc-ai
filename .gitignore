@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Data & models (large / downloadable)
+data/raw/
+data/cache/
+models/*.pth
+models/*.pt
+!models/.gitkeep
+
+# Streamlit
+.streamlit/
+
+# Tests & tools
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

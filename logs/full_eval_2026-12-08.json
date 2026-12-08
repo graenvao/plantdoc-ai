@@ -1,0 +1,8 @@
+{
+  "checkpoint": "models/resnet18_plantvillage_full.pth",
+  "test_images": 10948,
+  "test_loss": 0.2438,
+  "test_accuracy": 92.14,
+  "correct": 10087,
+  "elapsed_seconds": 595.4
+}
