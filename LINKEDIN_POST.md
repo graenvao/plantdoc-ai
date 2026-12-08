@@ -1,6 +1,6 @@
 # LinkedIn Posts — PlantDoc AI
 
-Two draft variations in English. Both are written as a 2nd-year Bioengineering student at Dalian University of Technology (DUT). Replace `<streamlit-demo-url>` with the live demo link once the app is deployed, and add a screenshot of the app (a diagnosed leaf with its lesion overlay works best) before posting. Code: https://github.com/graenvao/plantdoc-ai
+Two draft variations in English. Both are written as a 2nd-year Bioengineering student at Dalian University of Technology (DUT). Replace `https://graenvao-plantdoc-ai.streamlit.app/` with the live demo link once the app is deployed, and add a screenshot of the app (a diagnosed leaf with its lesion overlay works best) before posting. Code: https://github.com/graenvao/plantdoc-ai — Live demo: https://graenvao-plantdoc-ai.streamlit.app/
 
 ---
 
@@ -31,7 +31,7 @@ Engineering notes:
 - Tested with pytest; the lesion pipeline is classical colour thresholding for now — a learned U-Net segmentation model is the next step
 
 Try it here:
-🔗 Live demo: <streamlit-demo-url>
+🔗 Live demo: https://graenvao-plantdoc-ai.streamlit.app/
 💻 Code: https://github.com/graenvao/plantdoc-ai
 
 What would you add next — field-photo robustness, more crops, or a mobile-friendly upload flow? I'd love feedback from plant scientists and engineers.
@@ -57,7 +57,7 @@ The honest numbers: I trained it on all 54,304 PlantVillage images, and it reach
 This is a level-up from my earlier segmentation projects: one model doing classification, plus segmentation, plus a number you can actually use.
 
 Try it here:
-🔗 Live demo: <streamlit-demo-url>
+🔗 Live demo: https://graenvao-plantdoc-ai.streamlit.app/
 💻 Code: https://github.com/graenvao/plantdoc-ai
 
 If you work in plant science, I'd genuinely love to know: what would make a tool like this actually useful in the field?

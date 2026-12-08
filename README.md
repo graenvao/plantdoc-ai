@@ -2,6 +2,12 @@
 
 **Plant leaf disease detection + lesion segmentation + severity scoring**
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://graenvao-plantdoc-ai.streamlit.app/)
+
+## Live Demo
+
+Try it here: **https://graenvao-plantdoc-ai.streamlit.app/**
+
 Upload a photo of a leaf and PlantDoc AI predicts the disease (38 PlantVillage
 classes), segments the diseased lesion area, scores severity as a percentage
 of leaf area, and shows general management information — including organic /
