@@ -28,14 +28,18 @@ predicts one of **38 PlantVillage classes** (host plant + disease, e.g.
 `Tomato___Early_blight`) and shows the top-3 predictions with confidence.
 
 ### 2. 🩺 Lesion segmentation & severity
-A classical, explainable pipeline (no black box): the leaf is masked by
-saturation thresholding / GrabCut, lesions are found by HSV colour
-thresholding (non-green tissue inside the leaf), and severity is reported as
+A **learned U-Net** (ResNet18 encoder, ImageNet-pretrained) trained on
+[PlantSeg](https://doi.org/10.5281/zenodo.13293891) in-the-wild images with
+manually annotated pixel-level disease masks predicts the lesion mask.
+Severity is reported as
 
 > **severity (%) = 100 × lesion pixels / leaf pixels**
 
 with an overlay image (red = lesion, green = leaf outline) and a severity
-band: Negligible / Mild / Moderate / Severe / Very severe.
+band: Negligible / Mild / Moderate / Severe / Very severe. Leaf area still
+comes from the classical leaf mask, and the old HSV colour-rule result is
+shown underneath for comparison (and used alone if the segmentation
+checkpoint `models/unet_plantseg.pth` is missing).
 
 ### 3. 💊 Treatment information
 For the predicted disease: a short description, likely cause, and general
@@ -75,8 +79,8 @@ Lesion pipeline measured on three real PlantVillage samples (256×256):
 
 The ranking is correct (healthy 0 < scab < early blight), but the absolute
 numbers **under-detect**: the visible lesion area is larger than the
-classical colour rule reports. Treat severity as a relative indicator, not
-a measurement, until the learned segmentation model lands (see Roadmap).
+classical colour rule reports. That gap is what the learned model below
+closes.
 
 ### Classifier baseline (trained 2026-12-08, CPU-only VM)
 
@@ -146,6 +150,104 @@ gives **92.14% accuracy (10,087 / 10,948 correct), test loss 0.2438** —
 so the headline number is now a full-test result, not a subset estimate.
 Result saved in `logs/full_eval_2026-12-08.json`.
 
+### Learned lesion segmentation (U-Net on PlantSeg, 2026-12-14)
+
+PlantVillage has no lesion masks, so the segmentation model is trained on
+**PlantSeg** (Wei et al., *PlantSeg: A Large-Scale In-the-wild Dataset for
+Plant Disease Segmentation*, arXiv:2409.04038; Zenodo
+doi:10.5281/zenodo.13293891, CC BY-NC-ND 4.0) via the Hugging Face mirror
+`LFTTim/plantseg_disease_segmentation`. Two parquet shards were downloaded
+and sampled by the dataset's own split column: **train 1,600 / validation
+300**. Those shards contain no test rows, so the held-out test set (**400**
+images) was carved disjointly from unused PlantSeg train rows; no image
+appears in more than one split. Images/masks are stored at 256×256 and the
+model trains/infers at 128×128 (CPU-feasible; probability map upscaled for
+the overlay).
+
+Model: U-Net decoder on an ImageNet-pretrained ResNet18 encoder (stem +
+layer1 + layer2 frozen), BCE (pos_weight 4) + soft-Dice loss, AdamW
+lr 5e-4 cosine, batch 16, 10 epochs, flip/rotate/brightness augmentation.
+Best checkpoint by validation Dice (micro **0.618**, macro 0.549):
+`models/unet_plantseg.pth` (55 MB, gitignored like the classifier). The app
+is the v1 fallback checkpoint, hosted as the `v1.1` GitHub Release asset
+(`unet_plantseg.pth`); the app now downloads the v2 asset first (below)
+and only uses v1 if that fails.
+
+Held-out test results (400 images, threshold 0.5, micro-averaged pixels):
+
+| Method | Dice | IoU | Precision | Recall |
+| --- | --- | --- | --- | --- |
+| **U-Net v1 (learned)** | **0.631** | **0.461** | 0.533 | **0.772** |
+| Classical HSV rule | 0.159 | 0.086 | 0.306 | 0.107 |
+
+Per-image (macro) Dice: U-Net 0.557 vs classical 0.124. The classical rule
+misses ~89% of lesion pixels (recall 0.107) — exactly the under-detection
+seen in the baseline table above. The v1 U-Net over-segments somewhat
+(precision 0.533), so severity from it is best read as an upper-ish
+estimate. Full log: `logs/segmentation_eval.json`; overlay QA panels in
+`logs/qa_overlays/`.
+
+### Larger training run (v2, 2026-12-14)
+
+Train/validation were expanded from the two previously unused PlantSeg
+shards (plus never-saved rows from the v1 shards), with content-hash
+verification that no new image duplicates any v1 train/val/test image:
+**train 4,500 / validation 600 / test 400 — the test set is identical to
+v1**, so the comparison below is on the same held-out images. (Honest
+note: PlantSeg contains duplicate rows; 5 of the 400 test images also
+appear in the v1 train split and 1 in validation. This affects v1 and v2
+equally, but absolute numbers are slightly optimistic.)
+
+Config, chosen from measured epoch times on this CPU VM (128px v1-style
+= 2.48 s/batch of 16; 160px with only the stem frozen = 3.61 s/batch;
+192px would not fit a ~2–3 h budget): 160×160 input, only the stem
+frozen, encoder LR 1.5e-4 / decoder LR 6e-4, BCE (pos_weight 2) +
+Tversky (α 0.6 FP / β 0.4 FN) against v1's over-segmentation, stronger
+augmentation (scale/crop, colour jitter), batch 16, max 12 epochs with
+early stopping. Runtime restarts killed training during epoch 8 and
+again during epoch 9 (after a resume); the run was finalised on the
+epoch-7 best checkpoint (validation Dice had plateaued at 0.687–0.692
+over epochs 5–8, ~990 s/epoch). Decision threshold and flip-TTA were
+selected on validation only (best: threshold 0.55 + TTA, val Dice
+0.707 vs 0.692 at 0.5 without TTA) and are stored in the checkpoint
+`models/unet_plantseg_v2.pth`, hosted as the `v1.2` GitHub Release
+asset. The app downloads v2 on first run, falls back to the v1 (`v1.1`)
+asset, then to the classical pipeline with an honest notice.
+
+Same 400-image held-out test set, micro-averaged pixels:
+
+| Method | Dice | IoU | Precision | Recall |
+| --- | --- | --- | --- | --- |
+| U-Net v1 (thr 0.5) | 0.631 | 0.461 | 0.533 | 0.772 |
+| **U-Net v2 (thr 0.5)** | **0.678** | **0.512** | **0.638** | 0.723 |
+| U-Net v2 (thr 0.55, val-tuned) | 0.679 | 0.514 | 0.661 | 0.698 |
+| **U-Net v2 (thr 0.55 + flip TTA, app default)** | **0.687** | **0.523** | **0.680** | 0.694 |
+| Classical HSV rule | 0.159 | 0.086 | 0.306 | 0.107 |
+
+Per-image (macro) Dice: v2 0.593 (0.603 with TTA at thr 0.5) vs v1
+0.557. Precision improved markedly (0.533 → 0.638 at thr 0.5) at some
+recall cost — severity is now much less of an over-estimate. Full log:
+`logs/segmentation_eval_v2.json`; overlay QA panels in
+`logs/qa_overlays_v2/`. Remaining limits: 160px input, 8 of 12 planned
+epochs, CPU-only training; a GPU run at 256px on the full PlantSeg set
+would likely push Dice higher.
+
+Reproduce:
+
+```bash
+python scripts/prepare_plantseg.py       # v1 subset (test set source)
+python scripts/train_segmentation.py     # v1 train + evaluate
+python scripts/prepare_plantseg_v2.py    # expand train/val, hash-verified
+python scripts/train_segmentation_v2.py  # v2 train + threshold/TTA + test
+```
+
+Domain shift, honestly: the classifier is trained on PlantVillage lab
+photos, the segmentation model on PlantSeg field photos. On a PlantVillage
+upload the U-Net still finds lesion-like regions, but its Dice was measured
+on PlantSeg-style images, not PlantVillage. The leaf-area denominator also
+still comes from the classical leaf mask, which is unreliable on field
+photos; the app therefore also shows lesion share of the whole image.
+
 ## Project structure
 
 ```text
@@ -162,11 +264,17 @@ plantdoc-ai/
 │   ├── dataset.py            # HF loading, class list, split helpers
 │   ├── classifier.py         # ResNet18 transfer learning, predict/load
 │   ├── lesion.py             # leaf + lesion masks, severity, overlay
+│   ├── segmentation.py       # U-Net lesion segmentation (PlantSeg)
 │   └── treatments.py         # disease info incl. organic options
 ├── scripts/
-│   └── train.py              # CPU training script (head-only fine-tune)
+│   ├── train.py              # classifier CPU training (head-only fine-tune)
+│   ├── prepare_plantseg.py   # download/sample PlantSeg mask subset
+│   ├── train_segmentation.py # U-Net v1 training + held-out evaluation
+│   ├── prepare_plantseg_v2.py # expand train/val (hash-verified disjoint)
+│   └── train_segmentation_v2.py # U-Net v2 larger run + threshold/TTA
 └── tests/
-    └── test_lesion.py        # pytest: severity math + masks (synthetic images)
+    ├── test_lesion.py        # pytest: severity math + masks (synthetic images)
+    └── test_segmentation.py  # pytest: metrics, mask cleanup, U-Net shape
 ```
 
 ## Setup & running locally
@@ -228,9 +336,12 @@ pytest
   accuracy; the full 54k-image training is the real model — it now exists
   (`models/resnet18_plantvillage_full.pth`, **92.14% on the full 10,948-image
   test set**, 3/3 sample photos correct) and is the checkpoint the app loads.
-- **Lesion segmentation is classical colour thresholding**, not a learned
-  model. It detects "non-green tissue", which correlates with lesions but
-  also catches variegation, glare, and shadows.
+- **Lesion segmentation is a learned U-Net** (test Dice 0.631 on PlantSeg),
+  but it over-segments (precision 0.533) and was trained on field photos,
+  while the classifier uses lab photos — domain shift cuts both ways. The
+  classical HSV rule remains only as a comparison/fallback. Leaf area still
+  comes from the classical leaf mask, so severity on field photos is
+  approximate; lesion share of image is shown as a denominator-free check.
 - **Treatment info is general horticultural knowledge**, not a diagnosis.
   Always confirm with local experts before acting.
 
@@ -246,7 +357,7 @@ pytest
 ## Roadmap
 
 - [x] Full training on all 54,304 images — done 2026-12-08 on CPU, 3 epochs, val accuracy 89.87% (see "Full training" above)
-- [ ] Learned lesion segmentation (U-Net) to replace colour thresholding
+- [x] Learned lesion segmentation (U-Net on PlantSeg) — done 2026-12-14, test Dice 0.631 vs 0.159 classical (see above); app downloads the v2 checkpoint from the v1.2 Release asset, falling back to v1 (v1.1) then classical
 - [ ] Severity calibration against expert-scored images
 - [ ] More crops / field-photo robustness (background removal)
 - [ ] Deploy on Streamlit Community Cloud

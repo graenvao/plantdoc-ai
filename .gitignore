@@ -27,3 +27,8 @@ htmlcov/
 .DS_Store
 .vscode/
 .idea/
+
+# PlantSeg QA panels contain dataset images (CC BY-NC-ND) - do not redistribute
+logs/qa_overlays/
+logs/prepare_plantseg.log
+logs/qa_overlays_v2/

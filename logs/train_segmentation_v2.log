@@ -1,0 +1,62 @@
+train=4500 val=600 test=400 (preload 29s)
+epoch 1 loss=1.1619 val_dice_micro=0.6302 val_dice_macro=0.5226 val_P=0.637 val_R=0.623 (976s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg_v2.pth
+epoch 2 loss=0.9969 val_dice_micro=0.6563 val_dice_macro=0.5561 val_P=0.598 val_R=0.727 (1000s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg_v2.pth
+epoch 3 loss=0.9362 val_dice_micro=0.6509 val_dice_macro=0.5784 val_P=0.584 val_R=0.735 (1008s)
+epoch 4 loss=0.8914 val_dice_micro=0.6766 val_dice_macro=0.5933 val_P=0.638 val_R=0.720 (995s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg_v2.pth
+epoch 5 loss=0.8795 val_dice_micro=0.6902 val_dice_macro=0.5991 val_P=0.646 val_R=0.740 (980s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg_v2.pth
+epoch 6 loss=0.8423 val_dice_micro=0.6867 val_dice_macro=0.6010 val_P=0.649 val_R=0.729 (987s)
+epoch 7 loss=0.8240 val_dice_micro=0.6924 val_dice_macro=0.6096 val_P=0.650 val_R=0.741 (989s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg_v2.pth
+train=4500 val=600 test=400 (preload 29s)
+resumed weights from models/unet_plantseg_v2_epoch7.pth at epoch 8
+/home/hatch/workspace/plantdoc-ai/scripts/train_segmentation_v2.py:215: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  sched.step()
+epoch 8 loss=0.7879 val_dice_micro=0.6911 val_dice_macro=0.6078 val_P=0.644 val_R=0.746 (1001s)
+train=4500 val=600 test=400 (preload 30s)
+resumed weights from models/unet_plantseg_v2_epoch7.pth at epoch 8
+/home/hatch/workspace/plantdoc-ai/scripts/train_segmentation_v2.py:215: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  sched.step()
+val threshold sweep {'0.3': 0.6621674195208598, '0.35': 0.6740146859961599, '0.4': 0.6822768534936734, '0.45': 0.688439014517918, '0.5': 0.6924422721215248, '0.55': 0.693748505794967, '0.6': 0.6924075239538391, '0.65': 0.6876726058828889, '0.7': 0.6789100997347108}
+val TTA sweep {'0.3': 0.6699650498464905, '0.35': 0.6841930570575638, '0.4': 0.6945733278949624, '0.45': 0.7020206665667065, '0.5': 0.706279632055975, '0.55': 0.7068050398447596, '0.6': 0.7038153564706389, '0.65': 0.6971336083428956, '0.7': 0.6859458033889365}
+chosen threshold=0.55 use_tta=True
+{
+  "best_val_dice_micro_at_0.5": 0.6924,
+  "chosen_threshold": 0.55,
+  "use_tta": true,
+  "test_at_0.5_no_tta": {
+    "threshold": 0.5,
+    "dice_micro": 0.6776354092130532,
+    "dice_macro": 0.5929554541761783,
+    "iou_micro": 0.5124421917633082,
+    "precision": 0.6378472728087772,
+    "recall": 0.7227176568587116
+  },
+  "test_at_0.5_tta": {
+    "threshold": 0.5,
+    "dice_micro": 0.6873062045321666,
+    "dice_macro": 0.6027081339515218,
+    "iou_micro": 0.5235845609274145,
+    "precision": 0.6547890447432771,
+    "recall": 0.7232217684794369
+  },
+  "test_at_chosen_no_tta": {
+    "threshold": 0.55,
+    "dice_micro": 0.6790396146459476,
+    "dice_macro": 0.5903625738770125,
+    "iou_micro": 0.5140499459141215,
+    "precision": 0.6606597553556856,
+    "recall": 0.6984714116649143
+  },
+  "test_at_chosen_tta": {
+    "threshold": 0.55,
+    "dice_micro": 0.6871156039982057,
+    "dice_macro": 0.5983049135110999,
+    "iou_micro": 0.5233633715890904,
+    "precision": 0.6804777349059418,
+    "recall": 0.6938842498768292
+  }
+}

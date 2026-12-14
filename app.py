@@ -1,7 +1,9 @@
 """PlantDoc AI — Streamlit app.
 
 Tab 1 — Diagnose: upload a leaf photo, get the predicted disease + top-3.
-Tab 2 — Lesion & Severity: classical lesion segmentation + severity score.
+Tab 2 — Lesion & Severity: learned U-Net lesion segmentation (trained on
+PlantSeg pixel masks) + severity score, with the classical colour rule shown
+for comparison and as fallback when no segmentation checkpoint is present.
 Tab 3 — Treatment: information for the predicted disease (incl. organic
 options) with a clear disclaimer.
 
@@ -25,6 +27,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src import classifier, dataset as ds_mod, lesion as lesion_mod  # noqa: E402
+from src import segmentation as seg_mod  # noqa: E402
 from src.treatments import DISCLAIMER, get_treatment  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -52,6 +55,58 @@ def ensure_checkpoint() -> Path:
 @st.cache_resource
 def load_model():
     return classifier.load_checkpoint(ensure_checkpoint())
+
+
+SEG_CHECKPOINT = PROJECT_ROOT / "models" / "unet_plantseg.pth"
+# v2 (larger training run, test Dice 0.687 with TTA vs v1 0.631) is the
+# preferred checkpoint, hosted as a GitHub Release asset like the
+# classifier. Deployed copies download v2 first, then fall back to the
+# v1 asset, then to the classical pipeline with an honest notice.
+SEG_CHECKPOINT_V2 = PROJECT_ROOT / "models" / "unet_plantseg_v2.pth"
+SEG_RELEASE_ASSET_URL_V2 = (
+    "https://github.com/graenvao/plantdoc-ai/releases/download/"
+    "v1.2/unet_plantseg_v2.pth"
+)
+SEG_RELEASE_ASSET_URL = (
+    "https://github.com/graenvao/plantdoc-ai/releases/download/"
+    "v1.1/unet_plantseg.pth"
+)
+
+
+def ensure_seg_checkpoint() -> Path | None:
+    """Return the local U-Net checkpoint, downloading it if needed.
+
+    Returns None when the checkpoint is absent and cannot be downloaded
+    (e.g. the release asset has not been uploaded yet), so the caller can
+    fall back to classical severity instead of crashing.
+    """
+    if SEG_CHECKPOINT_V2.exists():
+        return SEG_CHECKPOINT_V2
+    if SEG_CHECKPOINT.exists():
+        return SEG_CHECKPOINT
+    import urllib.request
+
+    for url, dest in (
+        (SEG_RELEASE_ASSET_URL_V2, SEG_CHECKPOINT_V2),
+        (SEG_RELEASE_ASSET_URL, SEG_CHECKPOINT),
+    ):
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dest.with_suffix(".pth.part")
+            urllib.request.urlretrieve(url, tmp)
+            tmp.replace(dest)
+            return dest
+        except Exception:
+            continue
+    return None
+
+
+@st.cache_resource
+def load_seg_model():
+    path = ensure_seg_checkpoint()
+    if path is None:
+        return None
+    return seg_mod.load_checkpoint(path)
 
 
 def preprocess_for_model(pil_image: Image.Image):
@@ -139,19 +194,53 @@ with tab1:
 
 with tab2:
     st.header("Lesion segmentation & severity")
-    result = lesion_mod.analyse(pil_to_bgr(pil_image))
-    col1, col2 = st.columns(2)
-    col1.metric("Severity", f"{result['severity_percent']:.1f}%",
-                result["severity_band"])
-    col2.metric("Lesion area", f"{result['lesion_pixels']:,} px",
-                f"of {result['leaf_pixels']:,} leaf px")
-    st.image(bgr_to_pil(result["overlay_bgr"]),
-             caption="Lesion overlay — red = detected lesion, green = leaf outline")
-    st.caption(
-        "Classical colour-threshold segmentation (HSV/Lab), not a learned "
-        "model. It is a transparent baseline: lesions are detected as "
-        "non-green tissue inside the leaf mask."
-    )
+    bgr = pil_to_bgr(pil_image)
+    classical = lesion_mod.analyse(bgr)
+    seg_model = load_seg_model()
+    if seg_model is not None:
+        learned = seg_mod.analyse_learned(seg_model, bgr)
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Severity (U-Net)", f"{learned['severity_percent']:.1f}%",
+                    learned["severity_band"])
+        col2.metric("Lesion area", f"{learned['lesion_pixels']:,} px",
+                    f"of {learned['leaf_pixels']:,} leaf px")
+        col3.metric("Lesion share of image",
+                    f"{learned['lesion_percent_of_image']:.1f}%")
+        st.image(bgr_to_pil(learned["overlay_bgr"]),
+                 caption="Learned lesion overlay — red = U-Net lesion mask, "
+                         "green = leaf outline")
+        st.caption(
+            "U-Net (ResNet18 encoder) trained on PlantSeg in-the-wild "
+            "images with manually annotated lesion masks. Leaf area still "
+            "comes from the classical leaf mask, so severity is lesion "
+            "pixels as a share of leaf pixels. The segmentation model was "
+            "trained on field photos while the classifier uses PlantVillage "
+            "lab photos — expect some domain shift."
+        )
+        st.subheader("Classical baseline (for comparison)")
+        st.write(
+            f"HSV colour rule severity: **{classical['severity_percent']:.1f}%** "
+            f"({classical['severity_band']}) — it under-detects lesion area; "
+            "see the README evaluation."
+        )
+        st.image(bgr_to_pil(classical["overlay_bgr"]),
+                 caption="Classical overlay — red = colour-rule lesion")
+    else:
+        st.info(
+            "No learned segmentation checkpoint found "
+            f"(`models/{SEG_CHECKPOINT.name}`), showing the classical "
+            "colour-rule baseline only. Train it with "
+            "`python scripts/prepare_plantseg.py` then "
+            "`python scripts/train_segmentation.py`."
+        )
+        col1, col2 = st.columns(2)
+        col1.metric("Severity", f"{classical['severity_percent']:.1f}%",
+                    classical["severity_band"])
+        col2.metric("Lesion area", f"{classical['lesion_pixels']:,} px",
+                    f"of {classical['leaf_pixels']:,} leaf px")
+        st.image(bgr_to_pil(classical["overlay_bgr"]),
+                 caption="Lesion overlay — red = detected lesion, "
+                         "green = leaf outline")
 
 with tab3:
     st.header("Treatment information")

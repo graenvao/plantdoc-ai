@@ -1,0 +1,37 @@
+train=1600 val=300 test=400
+epoch 1 loss=1.4584 val_dice_micro=0.5415 val_dice_macro=0.4683 (277s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 2 loss=1.2785 val_dice_micro=0.5471 val_dice_macro=0.4759 (239s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 3 loss=1.2166 val_dice_micro=0.5695 val_dice_macro=0.4985 (248s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 4 loss=1.1551 val_dice_micro=0.5880 val_dice_macro=0.5071 (239s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 5 loss=1.1095 val_dice_micro=0.5956 val_dice_macro=0.5189 (250s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 6 loss=1.0690 val_dice_micro=0.5982 val_dice_macro=0.5337 (404s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 7 loss=1.0353 val_dice_micro=0.6131 val_dice_macro=0.5384 (276s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 8 loss=0.9939 val_dice_micro=0.6007 val_dice_macro=0.5402 (399s)
+epoch 9 loss=0.9660 val_dice_micro=0.6175 val_dice_macro=0.5486 (1343s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+epoch 10 loss=0.9477 val_dice_micro=0.6184 val_dice_macro=0.5489 (238s)
+  saved best checkpoint -> /home/hatch/workspace/plantdoc-ai/models/unet_plantseg.pth
+{
+  "best_val_dice_micro": 0.6183539815670833,
+  "test_learned_unet": {
+    "dice_micro": 0.6309053778080327,
+    "dice_macro": 0.5572417458423102,
+    "iou_micro": 0.46081941129673826,
+    "precision": 0.5332474853504755,
+    "recall": 0.7723524889010144
+  },
+  "test_classical_hsv": {
+    "dice_micro": 0.15853814416949147,
+    "dice_macro": 0.12371279863286506,
+    "iou_micro": 0.08609363461291462,
+    "precision": 0.30639859414054615,
+    "recall": 0.10693428148730365
+  }
+}

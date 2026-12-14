@@ -1,0 +1,11 @@
+train-00000-of-00004.parquet 393121769
+train-00002-of-00004.parquet 405276308
+v1 replay validated: 2270 unique image hashes across train/val/test
+train-00001-of-00004.parquet 471194065
+train-00003-of-00004.parquet 449211382
+{'train': 2965, 'validation': 469}
+train-00000-of-00004.parquet 393121769
+train-00002-of-00004.parquet 405276308
+train: saved 2900 (skipped 185 hash duplicates, 242 mask-ratio)
+validation: saved 300 (skipped 10 hash duplicates, 17 mask-ratio)
+final splits: train 4500 validation 600 test 400 (test unchanged)

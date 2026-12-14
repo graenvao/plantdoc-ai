@@ -1,0 +1,118 @@
+{
+  "dataset": "PlantSeg subset via HF LFTTim/plantseg_disease_segmentation",
+  "split_sizes": {
+    "train": 1600,
+    "validation": 300,
+    "test": 400
+  },
+  "epochs": 10,
+  "batch_size": 16,
+  "lr": 0.0005,
+  "best_val_dice_micro": 0.6183539815670833,
+  "test_learned_unet": {
+    "dice_micro": 0.6309053778080327,
+    "dice_macro": 0.5572417458423102,
+    "iou_micro": 0.46081941129673826,
+    "precision": 0.5332474853504755,
+    "recall": 0.7723524889010144
+  },
+  "test_classical_hsv": {
+    "dice_micro": 0.15853814416949147,
+    "dice_macro": 0.12371279863286506,
+    "iou_micro": 0.08609363461291462,
+    "precision": 0.30639859414054615,
+    "recall": 0.10693428148730365
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.4584084367752075,
+      "val_dice_micro": 0.5414881334906613,
+      "val_dice_macro": 0.4683200262505797,
+      "val_iou_micro": 0.37126069792397826,
+      "val_precision": 0.43668971992223116,
+      "val_recall": 0.7124691030718844
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.2784692335128784,
+      "val_dice_micro": 0.547059082258322,
+      "val_dice_macro": 0.47587644588610306,
+      "val_iou_micro": 0.37651846374360626,
+      "val_precision": 0.43354647278105074,
+      "val_recall": 0.7410951237082205
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.2166072100400924,
+      "val_dice_micro": 0.569543343753146,
+      "val_dice_macro": 0.4985254868007976,
+      "val_iou_micro": 0.3981549117660646,
+      "val_precision": 0.46346635836518435,
+      "val_recall": 0.7385898949973086
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.1551088637113571,
+      "val_dice_micro": 0.5880054074108474,
+      "val_dice_macro": 0.5070769136405402,
+      "val_iou_micro": 0.4164360192999259,
+      "val_precision": 0.4750642164765254,
+      "val_recall": 0.7713962064062085
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.109465903043747,
+      "val_dice_micro": 0.5956129820286141,
+      "val_dice_macro": 0.5188742814367214,
+      "val_iou_micro": 0.42410886344489807,
+      "val_precision": 0.5386914786579258,
+      "val_recall": 0.6659851266271936
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.0689876449108124,
+      "val_dice_micro": 0.5981970077979334,
+      "val_dice_macro": 0.5337386655969932,
+      "val_iou_micro": 0.4267340069364787,
+      "val_precision": 0.49313299091666385,
+      "val_recall": 0.7601501262656694
+    },
+    {
+      "epoch": 7,
+      "train_loss": 1.035280823111534,
+      "val_dice_micro": 0.6131297810230554,
+      "val_dice_macro": 0.5384373197697905,
+      "val_iou_micro": 0.4420960033847609,
+      "val_precision": 0.5313084057106061,
+      "val_recall": 0.724739501739333
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.9938935649394989,
+      "val_dice_micro": 0.6006550696729582,
+      "val_dice_macro": 0.5402002023991923,
+      "val_iou_micro": 0.4292401799266024,
+      "val_precision": 0.4841343919965975,
+      "val_recall": 0.7910416984674052
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.9660089588165284,
+      "val_dice_micro": 0.6175124778372186,
+      "val_dice_macro": 0.5485511535007376,
+      "val_iou_micro": 0.4466676681979553,
+      "val_precision": 0.521713030773749,
+      "val_recall": 0.7564076814516669
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.9476744365692139,
+      "val_dice_micro": 0.6183539815670833,
+      "val_dice_macro": 0.5489131286026441,
+      "val_iou_micro": 0.4475487739388049,
+      "val_precision": 0.5171278738957639,
+      "val_recall": 0.7688548252766999
+    }
+  ]
+}

@@ -122,7 +122,8 @@ def _band(severity: float) -> str:
     return "Very severe"
 
 
-def overlay(image_bgr: np.ndarray, leaf: np.ndarray, lesion: np.ndarray) -> np.ndarray:
+def overlay(image_bgr: np.ndarray, leaf: np.ndarray, lesion: np.ndarray,
+            draw_outline: bool = True) -> np.ndarray:
     """BGR image with the lesion painted translucent red over the leaf."""
     out = image_bgr.copy()
     red = np.zeros_like(out)
@@ -130,9 +131,11 @@ def overlay(image_bgr: np.ndarray, leaf: np.ndarray, lesion: np.ndarray) -> np.n
     mask = (lesion > 0) & (leaf > 0)
     blended = cv2.addWeighted(out, 0.55, red, 0.45, 0)
     out[mask] = blended[mask]
-    # Green outline around the detected leaf
-    contours, _ = cv2.findContours(leaf, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    cv2.drawContours(out, contours, -1, (0, 255, 0), 2)
+    if draw_outline:
+        # Green outline around the detected leaf
+        contours, _ = cv2.findContours(
+            leaf, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(out, contours, -1, (0, 255, 0), 2)
     return out
 
 
