@@ -147,7 +147,7 @@ The 89.87% above was measured on a capped per-epoch validation subset
 (760 images). A full evaluation of the same checkpoint on **all 10,948
 leaf-grouped test images** (`scripts/evaluate_full.py`, 595 s on CPU)
 gives **92.14% accuracy (10,087 / 10,948 correct), test loss 0.2438** —
-so the headline number is now a full-test result, not a subset estimate.
+so the headline number is a full-test-pool result, not a subset estimate. Important qualification: a capped 760-image subset of this same test pool was monitored every training epoch, so 92.14% is an internal benchmark with prior test exposure, not an untouched independent-generalisation estimate. Field-photo performance has not been established.
 Result saved in `logs/full_eval_2026-12-08.json`.
 
 ### Learned lesion segmentation (U-Net on PlantSeg, 2026-12-14)
@@ -159,8 +159,7 @@ doi:10.5281/zenodo.13293891, CC BY-NC-ND 4.0) via the Hugging Face mirror
 `LFTTim/plantseg_disease_segmentation`. Two parquet shards were downloaded
 and sampled by the dataset's own split column: **train 1,600 / validation
 300**. Those shards contain no test rows, so the held-out test set (**400**
-images) was carved disjointly from unused PlantSeg train rows; no image
-appears in more than one split. Images/masks are stored at 256×256 and the
+images) was carved from unused PlantSeg train rows. Later duplicate checking found known duplicate-image overlap between splits (see v2 note), so this is not a fully image-disjoint test set. Images/masks are stored at 256×256 and the
 model trains/infers at 128×128 (CPU-feasible; probability map upscaled for
 the overlay).
 
@@ -195,8 +194,7 @@ verification that no new image duplicates any v1 train/val/test image:
 **train 4,500 / validation 600 / test 400 — the test set is identical to
 v1**, so the comparison below is on the same held-out images. (Honest
 note: PlantSeg contains duplicate rows; 5 of the 400 test images also
-appear in the v1 train split and 1 in validation. This affects v1 and v2
-equally, but absolute numbers are slightly optimistic.)
+appear in the v1 train split and 1 in validation. The effect on v1 and v2 need not be equal and its magnitude is unknown; absolute numbers may be optimistic.)
 
 Config, chosen from measured epoch times on this CPU VM (128px v1-style
 = 2.48 s/batch of 16; 160px with only the stem frozen = 3.61 s/batch;
@@ -224,9 +222,7 @@ Same 400-image held-out test set, micro-averaged pixels:
 | **U-Net v2 (thr 0.55 + flip TTA, app default)** | **0.687** | **0.523** | **0.680** | 0.694 |
 | Classical HSV rule | 0.159 | 0.086 | 0.306 | 0.107 |
 
-Per-image (macro) Dice: v2 0.593 (0.603 with TTA at thr 0.5) vs v1
-0.557. Precision improved markedly (0.533 → 0.638 at thr 0.5) at some
-recall cost — severity is now much less of an over-estimate. Full log:
+Per-image (macro) Dice for the app configuration (thr 0.55 + TTA) is 0.598 vs v1 0.557. Precision improved markedly (0.533 → 0.680 for the app configuration) at some recall cost. Aggregate predicted lesion area is close to reference area, but per-image severity/coverage has not been independently validated because the leaf-area denominator is classical and unbenchmarked. Full log:
 `logs/segmentation_eval_v2.json`; overlay QA panels in
 `logs/qa_overlays_v2/`. Remaining limits: 160px input, 8 of 12 planned
 epochs, CPU-only training; a GPU run at 256px on the full PlantSeg set
@@ -336,7 +332,7 @@ pytest
   accuracy; the full 54k-image training is the real model — it now exists
   (`models/resnet18_plantvillage_full.pth`, **92.14% on the full 10,948-image
   test set**, 3/3 sample photos correct) and is the checkpoint the app loads.
-- **Lesion segmentation is a learned U-Net** (test Dice 0.631 on PlantSeg),
+- **Lesion segmentation is a learned U-Net** (v1 test Dice 0.631 / v2 benchmark Dice 0.687 on PlantSeg-derived data),
   but it over-segments (precision 0.533) and was trained on field photos,
   while the classifier uses lab photos — domain shift cuts both ways. The
   classical HSV rule remains only as a comparison/fallback. Leaf area still

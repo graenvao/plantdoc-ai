@@ -40,8 +40,8 @@ def test_severity_score_empty_leaf():
     leaf = np.zeros((10, 10), dtype=np.uint8)
     lesion = np.zeros((10, 10), dtype=np.uint8)
     out = L.severity_score(leaf, lesion)
-    assert out["severity_percent"] == 0.0
-    assert out["severity_band"] == "Negligible"
+    assert out["severity_percent"] is None
+    assert out["severity_band"].startswith("Unavailable")
 
 
 def test_severity_bands():

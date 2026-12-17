@@ -33,6 +33,9 @@ def freeze_backbone(model: nn.Module) -> None:
     """Freeze everything except the final fully-connected head."""
     for name, param in model.named_parameters():
         param.requires_grad = "fc" in name
+    for module in model.modules():
+        if isinstance(module, nn.BatchNorm2d):
+            module.eval()
 
 
 def unfreeze_all(model: nn.Module) -> None:
@@ -57,6 +60,8 @@ def predict_topk(
     model.eval()
     model.to(device)
     logits = model(image_tensor.unsqueeze(0).to(device))
+    if not torch.isfinite(logits).all():
+        raise ValueError("Classifier produced non-finite logits")
     probs = torch.softmax(logits, dim=1)[0]
     top_probs, top_idx = torch.topk(probs, min(k, len(classes)))
     return [

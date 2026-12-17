@@ -149,12 +149,18 @@ def clean_mask(mask: np.ndarray, min_area: int = 20) -> np.ndarray:
 def mask_from_probability(
     prob: np.ndarray, threshold: float = 0.5, min_area: int = 20
 ) -> np.ndarray:
+    if not np.isfinite(prob).all() or np.any((prob < 0) | (prob > 1)):
+        raise ValueError("Probability map must contain finite values in [0, 1]")
+    if not 0 <= threshold <= 1:
+        raise ValueError("Threshold must be in [0, 1]")
     return clean_mask(np.where(prob >= threshold, 255, 0).astype(np.uint8),
                       min_area=min_area)
 
 
 def segmentation_metrics(pred: np.ndarray, target: np.ndarray) -> dict:
     """Dice / IoU / precision / recall for binary 0/255 (or bool) masks."""
+    if pred.shape != target.shape:
+        raise ValueError("Prediction and target masks must have the same shape")
     p, t = pred > 0, target > 0
     tp = int(np.count_nonzero(p & t))
     fp = int(np.count_nonzero(p & ~t))
@@ -162,8 +168,8 @@ def segmentation_metrics(pred: np.ndarray, target: np.ndarray) -> dict:
     return {
         "dice": 2 * tp / (2 * tp + fp + fn) if (2 * tp + fp + fn) else 1.0,
         "iou": tp / (tp + fp + fn) if (tp + fp + fn) else 1.0,
-        "precision": tp / (tp + fp) if (tp + fp) else 1.0,
-        "recall": tp / (tp + fn) if (tp + fn) else 1.0,
+        "precision": tp / (tp + fp) if (tp + fp) else None,
+        "recall": tp / (tp + fn) if (tp + fn) else None,
         "tp": tp, "fp": fp, "fn": fn,
     }
 

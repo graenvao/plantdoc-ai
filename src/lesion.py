@@ -46,12 +46,13 @@ def leaf_mask(image_bgr: np.ndarray) -> np.ndarray:
 
 def _fill_holes(mask: np.ndarray) -> np.ndarray:
     """Fill enclosed background regions (lesions) inside the leaf mask."""
-    flood = mask.copy()
-    ffmask = np.zeros((mask.shape[0] + 2, mask.shape[1] + 2), np.uint8)
+    padded = np.pad(mask, 1, constant_values=0)
+    flood = padded.copy()
+    ffmask = np.zeros((padded.shape[0] + 2, padded.shape[1] + 2), np.uint8)
     cv2.floodFill(flood, ffmask, (0, 0), 128)
-    mask = mask.copy()
-    mask[flood == 0] = 255
-    return mask
+    filled = padded.copy()
+    filled[flood == 0] = 255
+    return filled[1:-1, 1:-1]
 
 
 def _clean(mask: np.ndarray) -> np.ndarray:
@@ -99,9 +100,20 @@ def lesion_mask(image_bgr: np.ndarray, leaf: np.ndarray) -> np.ndarray:
 
 def severity_score(leaf: np.ndarray, lesion: np.ndarray) -> dict:
     """Severity metrics from leaf and lesion masks."""
-    leaf_px = int(np.count_nonzero(leaf))
-    lesion_px = int(np.count_nonzero(lesion & (leaf > 0)))
-    severity = 100.0 * lesion_px / leaf_px if leaf_px else 0.0
+    if leaf.shape != lesion.shape:
+        raise ValueError("Leaf and lesion masks must have the same shape")
+    leaf_bool = leaf > 0
+    lesion_bool = lesion > 0
+    leaf_px = int(np.count_nonzero(leaf_bool))
+    lesion_px = int(np.count_nonzero(lesion_bool & leaf_bool))
+    if leaf_px == 0:
+        return {
+            "leaf_pixels": 0,
+            "lesion_pixels": lesion_px,
+            "severity_percent": None,
+            "severity_band": "Unavailable — no leaf detected",
+        }
+    severity = 100.0 * lesion_px / leaf_px
     return {
         "leaf_pixels": leaf_px,
         "lesion_pixels": lesion_px,

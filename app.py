@@ -14,13 +14,14 @@ pipeline in Tab 2 works without any model.
 
 from __future__ import annotations
 
+import hashlib
 import io
 from pathlib import Path
 
 import cv2
 import numpy as np
 import streamlit as st
-from PIL import Image
+from PIL import Image, ImageOps
 
 import sys
 
@@ -40,21 +41,50 @@ RELEASE_ASSET_URL = (
     "v1.0/resnet18_plantvillage_full.pth"
 )
 IMAGE_SIZE = 128
+CHECKPOINT_SHA256 = "271493736f31916023e6f599b79899c6d4866deef5900e96fd5a6ec6bce5cb58"
+SEG_V2_SHA256 = "03564d261c089e685b21d20170af9af76838d22f5aa282a4978b891e5ef9f28a"
+SEG_V1_SHA256 = "de5b4a01c18333521d725e811dfbed9af667ca68f8237fd6ecd404b1e505d4d3"
 
 
-def ensure_checkpoint() -> Path:
-    """Return the local checkpoint, downloading it from the release if needed."""
-    if not CHECKPOINT.exists():
-        CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
-        import urllib.request
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-        urllib.request.urlretrieve(RELEASE_ASSET_URL, CHECKPOINT)
-    return CHECKPOINT
+
+def _download_verified(url: str, dest: Path, expected_sha256: str) -> bool:
+    if dest.exists() and _sha256(dest) == expected_sha256:
+        return True
+    import urllib.request
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".pth.part")
+    try:
+        urllib.request.urlretrieve(url, tmp)
+        if _sha256(tmp) != expected_sha256:
+            tmp.unlink(missing_ok=True)
+            return False
+        tmp.replace(dest)
+        return True
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        return False
+
+
+def ensure_checkpoint() -> Path | None:
+    """Return verified local checkpoint, or None if unavailable/corrupt."""
+    if _download_verified(RELEASE_ASSET_URL, CHECKPOINT, CHECKPOINT_SHA256):
+        return CHECKPOINT
+    return None
 
 
 @st.cache_resource
 def load_model():
-    return classifier.load_checkpoint(ensure_checkpoint())
+    path = ensure_checkpoint()
+    if path is None:
+        return None, None
+    return classifier.load_checkpoint(path)
 
 
 SEG_CHECKPOINT = PROJECT_ROOT / "models" / "unet_plantseg.pth"
@@ -74,39 +104,22 @@ SEG_RELEASE_ASSET_URL = (
 
 
 def ensure_seg_checkpoint() -> Path | None:
-    """Return the local U-Net checkpoint, downloading it if needed.
-
-    Returns None when the checkpoint is absent and cannot be downloaded
-    (e.g. the release asset has not been uploaded yet), so the caller can
-    fall back to classical severity instead of crashing.
-    """
-    if SEG_CHECKPOINT_V2.exists():
+    """Return verified v2 checkpoint, falling back to verified v1."""
+    if _download_verified(SEG_RELEASE_ASSET_URL_V2, SEG_CHECKPOINT_V2, SEG_V2_SHA256):
         return SEG_CHECKPOINT_V2
-    if SEG_CHECKPOINT.exists():
+    if _download_verified(SEG_RELEASE_ASSET_URL, SEG_CHECKPOINT, SEG_V1_SHA256):
         return SEG_CHECKPOINT
-    import urllib.request
-
-    for url, dest in (
-        (SEG_RELEASE_ASSET_URL_V2, SEG_CHECKPOINT_V2),
-        (SEG_RELEASE_ASSET_URL, SEG_CHECKPOINT),
-    ):
-        try:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dest.with_suffix(".pth.part")
-            urllib.request.urlretrieve(url, tmp)
-            tmp.replace(dest)
-            return dest
-        except Exception:
-            continue
     return None
-
 
 @st.cache_resource
 def load_seg_model():
     path = ensure_seg_checkpoint()
     if path is None:
         return None
-    return seg_mod.load_checkpoint(path)
+    try:
+        return seg_mod.load_checkpoint(path)
+    except Exception:
+        return None
 
 
 def preprocess_for_model(pil_image: Image.Image):
@@ -130,6 +143,11 @@ def bgr_to_pil(bgr: np.ndarray) -> Image.Image:
     return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
 
 
+def _severity_text(result: dict) -> str:
+    value = result["severity_percent"]
+    return "Unavailable" if value is None else f"{value:.1f}%"
+
+
 st.set_page_config(page_title="PlantDoc AI", page_icon="🌿", layout="wide")
 st.title("🌿 PlantDoc AI")
 st.caption(
@@ -147,7 +165,26 @@ if uploaded is None:
             "plain background — work best.")
     st.stop()
 
-pil_image = Image.open(io.BytesIO(uploaded.read())).convert("RGB")
+raw_upload = uploaded.read()
+if len(raw_upload) > 15 * 1024 * 1024:
+    st.error("Image is larger than 15 MB. Please upload a smaller leaf photo.")
+    st.stop()
+try:
+    opened = ImageOps.exif_transpose(Image.open(io.BytesIO(raw_upload)))
+    opened.load()
+except Exception:
+    st.error("That file could not be decoded as an image.")
+    st.stop()
+if opened.width * opened.height > 25_000_000:
+    st.error("Image dimensions are too large. Please resize it and try again.")
+    st.stop()
+if opened.mode in ("RGBA", "LA") or (opened.mode == "P" and "transparency" in opened.info):
+    rgba = opened.convert("RGBA")
+    background = Image.new("RGB", rgba.size, (255, 255, 255))
+    background.paste(rgba, mask=rgba.getchannel("A"))
+    pil_image = background
+else:
+    pil_image = opened.convert("RGB")
 st.image(pil_image, caption="Uploaded leaf", width=360)
 
 model, classes = load_model()
@@ -179,14 +216,17 @@ with tab1:
     else:
         label = ds_mod.pretty_label(predicted)
         st.metric("Predicted disease", label,
-                  f"{top3[0]['confidence']:.1f}% confidence")
+                  f"{top3[0]['confidence']:.1f}% uncalibrated model score")
         st.subheader("Top 3 predictions")
         for entry in top3:
             st.write(
                 f"- **{ds_mod.pretty_label(entry['class_name'])}** — "
                 f"{entry['confidence']:.1f}%"
             )
+        if top3[0]["confidence"] < 50:
+            st.warning("Low model score — treat this diagnosis as uncertain and confirm independently before acting.")
         st.caption(
+            "Scores are uncalibrated softmax outputs over 38 supported classes; unsupported or non-leaf inputs can still receive a prediction. "
             "The classifier was trained on PlantVillage (lab-condition photos, "
             "plain backgrounds). Field photos will perform worse — see the "
             "README limitations."
@@ -200,7 +240,7 @@ with tab2:
     if seg_model is not None:
         learned = seg_mod.analyse_learned(seg_model, bgr)
         col1, col2, col3 = st.columns(3)
-        col1.metric("Severity (U-Net)", f"{learned['severity_percent']:.1f}%",
+        col1.metric("Estimated lesion coverage (U-Net)", _severity_text(learned),
                     learned["severity_band"])
         col2.metric("Lesion area", f"{learned['lesion_pixels']:,} px",
                     f"of {learned['leaf_pixels']:,} leaf px")
@@ -219,7 +259,7 @@ with tab2:
         )
         st.subheader("Classical baseline (for comparison)")
         st.write(
-            f"HSV colour rule severity: **{classical['severity_percent']:.1f}%** "
+            f"HSV colour rule coverage: **{_severity_text(classical)}** "
             f"({classical['severity_band']}) — it under-detects lesion area; "
             "see the README evaluation."
         )
@@ -234,7 +274,7 @@ with tab2:
             "`python scripts/train_segmentation.py`."
         )
         col1, col2 = st.columns(2)
-        col1.metric("Severity", f"{classical['severity_percent']:.1f}%",
+        col1.metric("Estimated lesion coverage", _severity_text(classical),
                     classical["severity_band"])
         col2.metric("Lesion area", f"{classical['lesion_pixels']:,} px",
                     f"of {classical['leaf_pixels']:,} leaf px")
