@@ -20,6 +20,46 @@ low-input options.
 
 ---
 
+## Leaf Inspection Studio
+
+The live application is an interactive research workbench rather than an
+automatic diagnosis: select a bundled PlantVillage example or upload your own
+JPEG/PNG, state the image capture conditions, and choose **Analyze specimen**.
+The classifier and U-Net use the existing checksum-verified release checkpoints;
+this interface revision does not retrain either model or claim improved model
+accuracy.
+
+- **Class candidates:** top-three scores, top-two margin, sample-label
+  comparison, and transparent heuristic warnings. Softmax scores are not
+  calibrated probabilities and the vocabulary is closed to 38 classes.
+- **Pixel evidence:** matching input and selected image layer, raw predicted
+  mask, leaf-intersected mask, estimated leaf mask, numbered connected regions,
+  and, when a U-Net is available, the lossless-source pixel score map. Move the
+  threshold to rebuild the binary mask without rerunning model inference.
+- **Separate denominators:** estimated leaf-relative lesion coverage, raw
+  lesion share of the entire frame, leaf-mask coverage, and detected pixels
+  rejected by the leaf mask. Capture type and mask geometry trigger heuristic
+  warnings; a warning-free result is not a validated diagnosis.
+- **Region inventory:** connected mask components sorted by area; positions and
+  areas are in analysis pixels, not physical units or a count of true lesions.
+- **Portable inspection bundle:** exact binary masks, RGB input used for analysis,
+  overlay, connected-component CSV, JSON parameters, original input SHA-256,
+  checkpoint SHA-256, and a lossless NPY score array when available.
+- **Evidence and reference tabs:** original evaluation logs and explicit
+  disclosure of validation-pool exposure, duplicate overlap, and domain shift.
+  These are existing benchmark results, not newly measured accuracy.
+- **Offline mode:** choose HSV baseline only to skip model retrieval and
+  classification. In full mode the app falls back honestly to verified v1
+  U-Net or classical HSV if a checkpoint cannot be loaded.
+
+Uploads are limited to 15 MB and 25 million decoded pixels; analysis inputs
+above 1,200 pixels on their longest edge are downsampled. Both image dimensions
+are shown and exports refer to the analysis dimensions. The upload buffer and
+inference results stay in the active Streamlit session, rather than a shared
+data cache; no external inference service is used. A hosted Streamlit server
+still receives uploads as part of normal application operation. Do not upload
+sensitive photos to the public research demo.
+
 ## What it does
 
 ### 1. 🔍 Disease classification
@@ -248,7 +288,7 @@ photos; the app therefore also shows lesion share of the whole image.
 
 ```text
 plantdoc-ai/
-├── app.py                    # Streamlit app — 3 tabs
+├── app.py                    # Inspectable Streamlit workbench
 ├── requirements.txt
 ├── README.md
 ├── data/
@@ -261,6 +301,8 @@ plantdoc-ai/
 │   ├── classifier.py         # ResNet18 transfer learning, predict/load
 │   ├── lesion.py             # leaf + lesion masks, severity, overlay
 │   ├── segmentation.py       # U-Net lesion segmentation (PlantSeg)
+│   ├── workbench.py          # bounded inputs, mask audit, region and evidence export
+│   ├── model_store.py        # bounded, hash-verified release retrieval
 │   └── treatments.py         # disease info incl. organic options
 ├── scripts/
 │   ├── train.py              # classifier CPU training (head-only fine-tune)
@@ -301,9 +343,8 @@ python scripts/train.py --full --max-per-class 100000 --epochs 3 \
   --out models/resnet18_plantvillage_full.pth
 ```
 
-This saves `models/resnet18_plantvillage.pth`. Without a checkpoint, the app
-still runs: Tab 1 explains honestly that no model is available, and Tab 2
-(lesion analysis) works without any model. See `scripts/train.py --help` for
+This saves `models/resnet18_plantvillage.pth`. Without a verified checkpoint, the app still runs: classifier scores remain
+unavailable and the HSV baseline works without either trained model. See `scripts/train.py --help` for
 full-training options.
 
 ### 3. Run the app
@@ -312,8 +353,9 @@ full-training options.
 streamlit run app.py
 ```
 
-Open the local URL (usually `http://localhost:8501`), upload a leaf photo,
-and check the three tabs.
+Open the local URL (usually `http://localhost:8501`), choose a bundled
+example or upload a leaf photo, and analyze it. Use the inspection, evidence,
+and class reference tabs.
 
 ### 4. Run the tests
 

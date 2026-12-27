@@ -139,11 +139,11 @@ def clean_mask(mask: np.ndarray, min_area: int = 20) -> np.ndarray:
     num, labels, stats, _ = cv2.connectedComponentsWithStats(
         (mask > 0).astype(np.uint8), 8
     )
-    keep = np.zeros_like(mask)
-    for i in range(1, num):
-        if stats[i, cv2.CC_STAT_AREA] >= min_area:
-            keep[labels == i] = 255
-    return keep
+    # Index once by component label; avoids scanning the whole image for
+    # every small speck in noisy, high-resolution inputs.
+    keep = (stats[:, cv2.CC_STAT_AREA] >= min_area).astype(np.uint8) * 255
+    keep[0] = 0
+    return keep[labels].astype(mask.dtype, copy=False)
 
 
 def mask_from_probability(

@@ -16,7 +16,8 @@ models/*.pt
 !models/.gitkeep
 
 # Streamlit
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 
 # Tests & tools
 .pytest_cache/
